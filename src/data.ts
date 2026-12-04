@@ -23,7 +23,7 @@ export interface Job {
   id: string; customerId: string; type: JobType; status: JobStatus
   engineerId?: string; date?: string; slot?: Slot
   description: string; parts: Part[]; invoiceId?: string; quoteId?: string
-  created: string; history: { when: string; text: string }[]
+  created: string; history: { when: string; text: string }[]; fresh?: boolean
 }
 export interface PriceItem { id: string; name: string; unit: string; price: number; category: string }
 export interface QuoteLine { itemId: string; name: string; qty: number; price: number }
@@ -130,6 +130,10 @@ export function seed(): DemoState {
     { id: 'c10', name: 'Sophie Turner', kind: 'Home', address: '72 Hagley Road West', area: 'Quinton', postcode: 'B32 1AA', phone: '07700 900904', email: 'sophie.t@example.com', appliance: 'Vaillant ecoTEC pro 28', lastService: addDays(t, -120) },
     { id: 'c11', name: 'Bournville Community Hall', kind: 'Commercial', address: '21 Linden Road', area: 'Bournville', postcode: 'B30 1JT', phone: '0121 496 0951', email: 'bookings@example.com', appliance: 'Potterton commercial boiler', lastService: addDays(t, -345) },
     { id: 'c12', name: 'James Whitfield', kind: 'Home', address: '6 Lode Lane', area: 'Solihull', postcode: 'B91 2AB', phone: '07700 900116', email: 'jw@example.com', appliance: 'Glow-worm Energy 30c', lastService: addDays(t, -60) },
+    { id: 'c13', name: 'Ngozi Okonkwo', kind: 'Home', address: '19 Walmley Ash Road', area: 'Walmley', postcode: 'B76 1JA', phone: '07700 900287', email: 'ngozi.o@example.com', appliance: 'Worcester Greenstar 4000', lastService: addDays(t, -250) },
+    { id: 'c14', name: 'Hillfield Veterinary Surgery', kind: 'Commercial', address: '88 Stratford Road', area: 'Shirley', postcode: 'B90 3LX', phone: '0121 496 0633', email: 'reception@example.com', appliance: 'Vaillant ecoTEC plus 438 system', lastService: addDays(t, -190), note: 'Surgery opens at 8.30. Use the side entrance so you don\u2019t walk through the waiting room.' },
+    { id: 'c15', name: 'Tom and Becky Price', kind: 'Home', address: '5 Hagley Road', area: 'Halesowen', postcode: 'B63 4RG', phone: '07700 900775', email: 'prices@example.com', appliance: 'Ideal Vogue C32', lastService: addDays(t, -95) },
+    { id: 'c16', name: 'Erdington Homes Ltd', kind: 'Landlord', address: '31 Orphanage Road', area: 'Erdington', postcode: 'B24 9HN', phone: '0121 496 0590', email: 'lettings@example.com', appliance: 'Baxi 600 Combi', lastService: addDays(t, -210), note: 'Tenant works nights. Morning visits only, after 10am.' },
   ]
 
   const prices: PriceItem[] = [
@@ -163,6 +167,10 @@ export function seed(): DemoState {
     J({ customerId: 'c3', type: 'Gas safety certificate', status: 'paid', engineerId: 'e1', date: past(20), slot: 'AM', description: 'CP12 for 18 Tiverton Road, Selly Oak.', parts: [], invoiceId: 'INV-2199', created: past(25) }),
     J({ customerId: 'c7', type: 'Annual boiler service', status: 'paid', engineerId: 'e2', date: past(30), slot: 'PM', description: 'Annual service. All fine.', parts: [], invoiceId: 'INV-2195', created: past(34) }),
     // booked this week
+    J({ customerId: 'c13', type: 'Annual boiler service', status: 'in_progress', engineerId: 'e1', date: days[0], slot: 'AM', description: 'Annual service. Customer has a dog, keep the side gate shut.', parts: [] }),
+    J({ customerId: 'c14', type: 'Boiler breakdown', status: 'in_progress', engineerId: 'e3', date: days[0], slot: 'AM', description: 'No heating in the kennel room. Boiler locking out on ignition.', parts: [], created: t }),
+    J({ customerId: 'c16', type: 'Gas safety certificate', status: 'booked', engineerId: 'e5', date: days[0], slot: 'AM', description: 'Annual CP12 for the ground floor flat. Tenant home after 10am.', parts: [] }),
+    J({ customerId: 'c15', type: 'Radiator replacement', status: 'booked', engineerId: 'e4', date: days[0], slot: 'PM', description: 'Replace leaking radiator in the back bedroom with a double panel.', parts: [{ name: 'Double panel radiator 600 x 1000', qty: 1 }, { name: 'Thermostatic radiator valve', qty: 1 }] }),
     J({ customerId: 'c1', type: 'Annual boiler service', status: 'booked', engineerId: 'e2', date: days[0], slot: 'AM', description: 'Annual service, customer working from home.', parts: [] }),
     J({ customerId: 'c7', type: 'Boiler breakdown', status: 'in_progress', engineerId: 'e2', date: days[0], slot: 'PM', description: 'Boiler showing F28 fault, no hot water.', parts: [], created: past(1) }),
     J({ customerId: 'c6', type: 'Powerflush', status: 'booked', engineerId: 'e1', date: days[1], slot: 'AM', description: 'Cold spots on downstairs radiators. Powerflush and filter.', parts: [{ name: 'Magnetic system filter', qty: 1 }] }),
@@ -219,8 +227,8 @@ export function seed(): DemoState {
   reminders.forEach(r => { if (booked.has(r.customerId)) r.status = 'booked' })
 
   const quotes: Quote[] = [
-    { id: 'QUO-3107', customerId: 'c4', created: past(8), lines: [L('p10', 1), L('p7', 1)], status: 'accepted', priceListVersion: 'current', jobId: 'JOB-1054' },
-    { id: 'QUO-3109', customerId: 'c6', created: past(5), lines: [L('p9', 1), L('p7', 1)], status: 'accepted', priceListVersion: 'current', jobId: 'JOB-1050' },
+    { id: 'QUO-3107', customerId: 'c4', created: past(8), lines: [L('p10', 1), L('p7', 1)], status: 'accepted', priceListVersion: 'current', jobId: 'JOB-1058' },
+    { id: 'QUO-3109', customerId: 'c6', created: past(5), lines: [L('p9', 1), L('p7', 1)], status: 'accepted', priceListVersion: 'current', jobId: 'JOB-1054' },
     { id: 'QUO-3111', customerId: 'c12', created: past(2), lines: [L('p5', 1), L('p6', 1), L('p3', 2)], status: 'sent', priceListVersion: 'current' },
   ]
 

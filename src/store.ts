@@ -27,14 +27,14 @@ export function reducer(s: DemoState, a: Action): DemoState {
     case 'toast': return { ...s, toast: a.text }
     case 'createJob': {
       const id = `JOB-${s.counters.job + 1}`
-      const job: Job = { id, customerId: a.customerId, type: a.jobType, status: 'new', description: a.description || 'New enquiry', parts: [], created: today(), history: [{ when: today(), text: 'Job created from phone call' }] }
+      const job: Job = { fresh: true, id, customerId: a.customerId, type: a.jobType, status: 'new', description: a.description || 'New enquiry', parts: [], created: today(), history: [{ when: today(), text: 'Job created from phone call' }] }
       return { ...s, jobs: [job, ...s.jobs], counters: { ...s.counters, job: s.counters.job + 1 }, toast: `${id} created. Book it in from the schedule or the job itself.` }
     }
     case 'book': {
       const eng = s.engineers.find(e => e.id === a.engineerId)!
       return {
         ...s,
-        jobs: s.jobs.map(j => j.id === a.jobId ? log({ ...j, engineerId: a.engineerId, date: a.date, slot: a.slot, status: j.status === 'new' ? 'booked' : j.status }, `Booked with ${eng.name} for ${fmtDate(a.date)} ${a.slot}`) : j),
+        jobs: s.jobs.map(j => j.id === a.jobId ? log({ ...j, fresh: false, engineerId: a.engineerId, date: a.date, slot: a.slot, status: j.status === 'new' ? 'booked' : j.status }, `Booked with ${eng.name} for ${fmtDate(a.date)} ${a.slot}`) : j),
         reminders: s.reminders.map(r => {
           const job = s.jobs.find(j => j.id === a.jobId)
           return job && job.type === 'Annual boiler service' && r.customerId === job.customerId ? { ...r, status: 'booked' } : r

@@ -140,6 +140,7 @@ function Today() {
         <Stat icon={PoundSterling} label="Unpaid invoices" value={money(unpaid.reduce((a, i) => a + lineTotal(i.lines).total, 0))} note={overdue.length ? `${overdue.length} overdue` : 'None overdue'} tone={overdue.length ? 'bad' : 'blue'} onClick={() => ui.setView('money')} />
       </div>
       <div className="grid-2">
+        <div className="col">
         <div className="card">
           <div className="card-head"><h2>{day === t ? 'Today’s jobs' : `Jobs on ${fmtDay(day)}`}</h2><button className="link-btn" onClick={() => ui.setView('schedule')}>Full schedule</button></div>
           <ul className="list">
@@ -152,6 +153,8 @@ function Today() {
             {!todays.length && <li className="empty">Nothing booked.</li>}
           </ul>
         </div>
+        <IncomeChart />
+        </div>
         <div className="card">
           <div className="card-head"><h2>Needs attention</h2><span className="count"><AlertTriangle size={15} aria-hidden="true" />{newJobs.length + toInvoice.length + overdue.length + s.bills.filter(b => b.status === 'overdue').length + certSoon.length}</span></div>
           <ul className="list">
@@ -163,7 +166,6 @@ function Today() {
           </ul>
         </div>
       </div>
-      <IncomeChart />
     </Page>
   )
 }
@@ -188,6 +190,7 @@ const FILTERS: { id: 'all' | JobStatus; label: string }[] = [{ id: 'all', label:
 function Jobs() {
   const { s } = useDemo(); const ui = useUI(); const { cust } = useLookup()
   const [f, setF] = useState<'all' | JobStatus>('all'); const [q, setQ] = useState(''); const [adding, setAdding] = useState(false)
+  useEffect(() => { setF('all'); setQ('') }, [s.counters.job])
   const list = s.jobs.filter(j => (f === 'all' || j.status === f) && (!q || `${j.id} ${j.type} ${cust(j.customerId).name} ${cust(j.customerId).area} ${cust(j.customerId).postcode}`.toLowerCase().includes(q.toLowerCase())))
   return (
     <Page title="Jobs" sub="Every job, from the first phone call to the money in the bank." actions={<button className="btn" onClick={() => setAdding(true)}><Plus size={18} aria-hidden="true" />New job</button>}>
@@ -198,7 +201,7 @@ function Jobs() {
       <div className="table">
         <div className="tr th"><span>Job</span><span>Customer</span><span>When</span><span>Engineer</span><span>Status</span></div>
         {list.map(j => { const c = cust(j.customerId); return (
-          <button key={j.id} className="tr" onClick={() => ui.setOpenJob(j.id)}>
+          <button key={j.id} className={'tr' + (j.fresh ? ' fresh' : '')} onClick={() => ui.setOpenJob(j.id)}>
             <span data-l="Job"><span className="t">{j.type}</span><span className="m">{j.id}</span></span>
             <span data-l="Customer" className="who"><Avatar name={c.name} /><span><span className="t">{c.name}</span><span className="m">{c.area}, {c.postcode}</span></span></span>
             <span data-l="When">{j.date ? `${fmtDay(j.date)}, ${j.slot}` : <span className="muted">Not booked</span>}</span>
@@ -212,14 +215,14 @@ function Jobs() {
   )
 }
 function NewJob({ onClose }: { onClose: () => void }) {
-  const { s, d } = useDemo()
+  const { s, d } = useDemo(); const ui = useUI()
   const [c, setC] = useState(s.customers[0].id); const [t, setT] = useState<JobType>('Boiler breakdown'); const [desc, setDesc] = useState('')
   return <Panel title="New job" onClose={onClose}>
     <p className="help">Take the details once. They follow the job to the schedule, the quote, the invoice and the certificate, so nobody types them again.</p>
     <label className="field"><span>Customer</span><select value={c} onChange={e => setC(e.target.value)}>{s.customers.map(x => <option key={x.id} value={x.id}>{x.name}, {x.area}</option>)}</select></label>
     <label className="field"><span>Type of job</span><select value={t} onChange={e => setT(e.target.value as JobType)}>{JOB_TYPES.map(x => <option key={x}>{x}</option>)}</select></label>
     <label className="field"><span>What the customer said</span><textarea rows={3} value={desc} onChange={e => setDesc(e.target.value)} placeholder="For example: no hot water since this morning" /></label>
-    <div className="panel-actions"><button className="btn" onClick={() => { d({ type: 'createJob', customerId: c, jobType: t, description: desc }); onClose() }}>Create job</button></div>
+    <div className="panel-actions"><button className="btn" onClick={() => { const id = `JOB-${s.counters.job + 1}`; d({ type: 'createJob', customerId: c, jobType: t, description: desc }); onClose(); ui.setBookJob(id) }}>Create and book</button><button className="btn ghost" onClick={() => { d({ type: 'createJob', customerId: c, jobType: t, description: desc }); onClose() }}>Save for later</button></div>
   </Panel>
 }
 function JobPanel({ id, onClose }: { id: string; onClose: () => void }) {
